@@ -1,304 +1,74 @@
-# 🔥 Forest Fire Weather Index (FWI) Prediction
+# Forest Fire Weather Index (FWI) Prediction
 
-An end-to-end Machine Learning project that predicts the **Forest Fire Weather Index (FWI)** using environmental and fire-weather parameters.
+A machine learning project that predicts the **Fire Weather Index (FWI)** from weather readings and fire-danger indices, served through a Flask web app. It covers data cleaning, EDA, feature selection, a comparison of regularised regression models, and a simple web form for predictions.
 
-The project uses **Ridge Regression** for prediction and **StandardScaler** for feature scaling. The trained Machine Learning model is deployed as a web application using **Flask**, allowing users to enter input values through an HTML interface and receive an FWI prediction.
+## Dataset
+The Algerian Forest Fires dataset (`notebooks/Algerian_forest_fires_dataset_UPDATE.csv`): daily records from two regions of Algeria, Bejaia and Sidi Bel-Abbes, covering June to September 2012. After cleaning there are **243 records**.
+
+| Column | Meaning |
+|---|---|
+| Temperature, RH, Ws, Rain | Temperature, relative humidity, wind speed, rainfall |
+| FFMC, DMC, DC | Fine Fuel, Duff and Drought Moisture Codes |
+| ISI, BUI | Initial Spread Index, Buildup Index |
+| FWI | Fire Weather Index (**target**) |
+| Classes, Region | Fire / no fire, and region (0 = Bejaia, 1 = Sidi Bel-Abbes) |
+
+## Approach
+1. **Cleaning:** the file holds two regional tables stacked together, so I removed the extra header rows and missing values, fixed column names and data types, and added a `Region` column.
+2. **EDA:** correlation heatmaps and distributions (`notebooks/`).
+3. **Feature selection:** dropped features with correlation above 0.85 (`BUI` and `DC`) to reduce multicollinearity.
+4. **Modelling:** 75/25 train/test split (182 / 61 records), standardised features, and compared Linear, Lasso, Ridge and ElasticNet regression, including cross-validated versions (5-fold).
+5. **Deployment-ready app:** the Ridge model and scaler are saved with pickle and loaded by a Flask app.
+
+## Results
+Model comparison on the 61-record test set (`notebooks/Model_Training.ipynb`):
+
+| Model | MAE | R² |
+|---|---|---|
+| Linear Regression | 0.580 | 0.984 |
+| Lasso | 1.133 | 0.949 |
+| LassoCV (cv=5) | 0.633 | 0.982 |
+| **Ridge** | 0.599 | 0.983 |
+| RidgeCV (cv=5) | 0.599 | 0.983 |
+| ElasticNet | 1.856 | 0.876 |
+| ElasticNetCV (cv=5) | 0.673 | 0.980 |
+
+The app serves a **Ridge** model trained on the 9 inputs in its form (`train_ridge.py`): **MAE 0.56, R² 0.984** on the same test split.
+
+> FWI is calculated from other indices in the dataset (FFMC, DMC, DC, ISI, BUI), so a high R² is expected: the model is largely learning that relationship. This is a learning project, not an operational fire-risk system.
+
+## Run locally
+```bash
+git clone https://github.com/karthikcompute/forest-fire-prediction-website.git
+cd forest-fire-prediction-website
+python -m venv venv
+venv\Scripts\activate          # macOS/Linux: source venv/bin/activate
+pip install -r requirements.txt
+python application.py
+```
+Then open **http://127.0.0.1:5000/predictdata**, enter the weather values and click Predict.
+
+To retrain the model and regenerate `models/ridge.pkl` and `models/scaler.pkl`:
+```bash
+python train_ridge.py
+```
+
+## Repository structure
+| Path | Purpose |
+|---|---|
+| `application.py` | Flask app (`/` home page, `/predictdata` prediction form) |
+| `templates/` | HTML pages |
+| `models/` | Saved Ridge model and scaler |
+| `train_ridge.py` | Retrains the final model and prints test scores |
+| `notebooks/` | Dataset, EDA and model-comparison notebooks |
+| `.ebextensions/` | AWS Elastic Beanstalk configuration |
+
+## Tech stack
+Python, Pandas, NumPy, Scikit-learn, Matplotlib, Seaborn, Flask, HTML
+
+## Next steps
+- Host the app online and add a screenshot to this README.
+- Try tree-based models and report cross-validated scores on the full dataset.
 
 ---
-
-## 📌 Project Overview
-
-Forest fires are influenced by several environmental factors such as temperature, relative humidity, wind speed, rainfall, and fire-weather indices.
-
-This project demonstrates how a trained Machine Learning model can be converted into a working web application.
-
-
-🚀 Features
-Forest Fire Weather Index prediction
-Ridge Regression model
-StandardScaler feature preprocessing
-Pickle-based model serialization
-Flask web application
-HTML-based prediction form
-User input through web interface
-End-to-end Machine Learning deployment workflow
-
-
-📊 Dataset
-
-The project uses the Algerian Forest Fires Dataset.
-
-The dataset contains weather and fire-related parameters used to analyze forest fire conditions.
-
-🤖 Machine Learning Model
-Ridge Regression
-
-Ridge Regression is used to predict the Forest Fire Weather Index.
-
-Ridge Regression is a regularized version of linear regression that uses L2 regularization to reduce overfitting and control large model coefficients.
-
-The trained model is saved as:models/ridge.pkl
-
-⚙️ Feature Scaling
-
-Before making predictions, the input data is transformed using a previously trained StandardScaler.
-
-The scaler is saved as:models/scaler.pkl
-
-The Flask application loads the trained model and scaler using Pickle.
-
-ridge_model = pickle.load(open('models/ridge.pkl', 'rb'))
-standard_scaler = pickle.load(open('models/scaler.pkl', 'rb'))
-
-The user input is first scaled and then passed to the Ridge Regression model.
-
-🌐 Flask Application
-
-The Flask application is implemented in:
-
-application.py
-Home Route
-GET /
-
-The home route displays the main webpage.
-
-@app.route("/")
-def index():
-    return render_template('index.html')
-Prediction Route
-GET /predictdata
-POST /predictdata
-
-The prediction route receives user input from the HTML form, processes the values, applies feature scaling, and generates the FWI prediction.
-
-@app.route('/predictdata', methods=['GET', 'POST'])
-def predict_datapoint():
-🖥️ User Input
-
-The web application accepts environmental parameters through an HTML form.
-
-The input fields include:
-
-Temperature
-RH
-Ws
-Rain
-FFMC
-DMC
-ISI
-Classes
-Region
-
-The data is submitted to Flask using the HTTP POST method.
-
-🔄 Prediction Workflow
-
-When the user clicks the Predict button:
-
-User enters values
-        ↓
-HTML Form
-        ↓
-POST Request
-        ↓
-Flask /predictdata
-        ↓
-Read User Input
-        ↓
-Convert Input to Numeric Values
-        ↓
-StandardScaler
-        ↓
-Ridge Regression Model
-        ↓
-FWI Prediction
-        ↓
-Display Result
-
-💻 Installation
-1. Clone the Repository
-git clone (https://github.com/karthikkarthi18012008-star/forest-fire-prediction-website.git)
-
-Navigate to the project directory:
-
-cd Flastk-Lab
-2. Create a Virtual Environment
-python -m venv venv
-
-Activate the virtual environment on Windows:
-
-venv\Scripts\activate
-3. Install Dependencies
-pip install -r requirements.txt
-📦 Requirements
-
-The project requires the following Python libraries:
-
-Flask
-NumPy
-Pandas
-Scikit-learn
-▶️ Run the Application
-
-Start the Flask application:
-
-python application.py
-
-After starting the application, Flask will display:
-
-Running on http://127.0.0.1:5000
-
-Open the following URL in your browser:
-
-http://127.0.0.1:5000
-🧪 How to Use
-Start the Flask application.
-Open http://127.0.0.1:5000 in your browser.
-Enter the required environmental values.
-Click the Predict button.
-Flask receives the input values.
-The input values are scaled using the trained StandardScaler.
-The Ridge Regression model generates the FWI prediction.
-The prediction is displayed on the webpage.
-📁 Model Files
-
-The application uses two trained model artifacts:
-
-ridge.pkl
-
-Contains the trained Ridge Regression model.
-
-scaler.pkl
-
-Contains the trained StandardScaler used for preprocessing the input features.
-
-Both files are required for the Flask application to make predictions.
-
-🧠 Machine Learning Concepts
-
-This project demonstrates:
-
-Data preprocessing
-Feature engineering
-Feature scaling
-Regression
-Ridge Regression
-L2 Regularization
-Model training
-Model serialization
-Pickle
-Model loading
-Prediction pipeline
-Machine Learning deployment
-Flask integration
-HTML form handling
-📚 Learning Outcomes
-
-Through this project, I learned how to:
-
-Prepare data for Machine Learning
-Train a regression model
-Apply feature scaling
-Save trained Machine Learning models
-Load .pkl model files
-Build a Flask application
-Create an HTML prediction form
-Receive user input using Flask
-Connect a Machine Learning model with a web application
-Build an end-to-end Machine Learning prediction system
-Deploy a trained model through a web interface
-🔮 Future Improvements
-
-Future improvements can include:
-
-Better UI/UX design
-CSS styling
-Input validation
-Error handling
-Prediction history
-Data visualization
-Model performance dashboard
-REST API
-Dockerization
-Cloud deployment
-Automated testing
-Production deployment using a WSGI server
-⚠️ Disclaimer
-
-This project is created for educational and demonstration purposes.
-
-The predictions generated by this application should not be used as the sole basis for real-world wildfire risk assessment or emergency decision-making.
-
-👨‍💻 Author
-
-Karthik T
-
-B.Tech — Artificial Intelligence and Machine Learning
-
-Areas of Interest
-Data Analytics
-Machine Learning
-Python
-Data Visualization
-Power BI
-End-to-End Machine Learning Projects
-⭐ Project Highlights
-✔ End-to-End Machine Learning Project
-✔ Ridge Regression
-✔ StandardScaler
-✔ Flask Web Application
-✔ HTML Prediction Interface
-✔ Pickle Model Deployment
-✔ Real-World Forest Fire Dataset
-✔ Machine Learning Model Integration
-
-### End-to-End Workflow
-
-```text
-Dataset
-   ↓
-Data Preprocessing
-   ↓
-Feature Engineering
-   ↓
-Model Training
-   ↓
-Ridge Regression
-   ↓
-StandardScaler
-   ↓
-Model Serialization
-   ↓
-Flask Application
-   ↓
-HTML Interface
-   ↓
-User Input
-   ↓
-FWI Prediction
-
-📂 Project Structure
-Flastk-Lab/
-│
-├── .vscode/
-│
-├── models/
-│   ├── ridge.pkl
-│   └── scaler.pkl
-│
-├── notebooks/
-│   ├── Algerian_forest_fires_dataset_UPDATE.csv
-│   ├── Model_Training.ipynb
-│   └── Ridge_Lasso_Regression.ipynb
-│
-├── templates/
-│   ├── home.html
-│   └── index.html
-│
-├── application.py
-├── requirements.txt
-└── README.md
-
-📜 License
-
-This project is created for educational and learning purposes.
+Built by [Karthik T](https://www.linkedin.com/in/karthik-t-932564369/)
